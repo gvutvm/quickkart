@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "QuickKart Rider",
+    "slug": "quickkart-rider-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "platforms": ["android", "ios"],
+    "android": {
+      "package": "com.quickkart.rider"
+    }
+  }
+}

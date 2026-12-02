@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "QuickKart",
+    "slug": "quickkart-customer-app",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "platforms": ["android", "ios"],
+    "android": {
+      "package": "com.quickkart.customer"
+    }
+  }
+}

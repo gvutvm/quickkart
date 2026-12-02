@@ -7,9 +7,14 @@ Build QuickKart as a production-quality academic quick-commerce platform.
 Read README.md before implementing any feature.
 
 ## Architecture
-- Maintain one shared Spring Boot backend.
-- Maintain one PostgreSQL database.
-- Maintain exactly two Android apps and two web applications.
+- Maintain one shared Spring Boot backend (`backend/`: Java Spring Boot + Flyway + JWT).
+- Maintain one PostgreSQL database (running natively on Windows by default; Docker is deferred and optional).
+- Configure backend database connections using environment variables.
+- Maintain the 4-surface target architecture:
+  - `customer-app/` (mobile app) + `customer-web/` (web app)
+  - `rider-app/` (mobile app)
+  - `admin-web/` (web dashboard)
+  - `store-manager-web/` (existing web dashboard)
 - Keep business logic in the backend.
 - Use REST APIs with versioning.
 - Maintain strict separation of frontend and backend responsibilities.
@@ -32,6 +37,7 @@ Read README.md before implementing any feature.
 - Never silently ignore build or test failures.
 - Never delete working code without justification.
 - Update documentation when architecture or APIs change.
+- Update `docs/API_CONTRACTS.md` and `docs/DATABASE_SCHEMA.md` whenever new tables or endpoints are added.
 
 ## Quality assurance
 After every milestone:

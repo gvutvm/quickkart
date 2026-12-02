@@ -64,7 +64,7 @@ implementation contract**.
 -   Seed data and demo accounts.
 -   API documentation.
 -   Automated tests for critical business rules.
--   Docker-based local setup where practical.
+-   Native local setup (PostgreSQL 19 native on Windows) with optional Docker Compose configuration.
 -   A project report package: architecture, ER diagram, use cases,
     sequence diagrams, testing results, limitations, and future scope.
 
@@ -193,7 +193,7 @@ navigation, permissions, and dashboards.
     not make local startup dependent on it unless implemented)
 -   **Images:** Local development storage or an S3-compatible object
     storage abstraction
--   **Containerization:** Docker + Docker Compose
+-   **Database / Containerization:** PostgreSQL 19 running natively on Windows; Docker + Docker Compose is deferred and optional.
 -   **Version control:** Git
 -   **Testing:** JUnit 5, Mockito, Spring Boot Test, Testcontainers
     where practical; Android unit/UI tests; Vitest/React Testing Library
@@ -1458,7 +1458,7 @@ evaluation results.
 -   Concurrency tests.
 -   Security review.
 -   UI consistency.
--   Docker setup.
+-   Native PostgreSQL & environment verification (Docker setup deferred/optional).
 -   Demo data reset.
 -   Architecture/ER/use-case/sequence diagrams.
 -   Final report and presentation.

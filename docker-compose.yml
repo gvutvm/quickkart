@@ -1,0 +1,27 @@
+# ==============================================================================
+# QuickKart Docker Compose Configuration (DEFERRED / OPTIONAL)
+# ==============================================================================
+# NOTE: Docker Desktop is DEFERRED for local development.
+# QuickKart uses native PostgreSQL 16 on Windows by default.
+# This file is retained strictly as an optional reference for future containerized deployment.
+# Docker is NOT a prerequisite for building, running, or evaluating QuickKart.
+# ==============================================================================
+
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: quickkart-postgres-optional
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: quickkart
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_optional:/var/lib/postgresql/data
+
+volumes:
+  pgdata_optional:

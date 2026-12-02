@@ -1,0 +1,59 @@
+# ==============================================================================
+# QuickKart Root Git Ignore Rules
+# ==============================================================================
+
+# Environment variable files and secrets
+.env
+.env.local
+.env.*.local
+*.env
+
+# Operating System & IDE artifacts
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.iml
+
+# Gradle and JVM build artifacts
+.gradle/
+build/
+bin/
+out/
+target/
+*.class
+*.jar
+*.war
+*.ear
+
+# Android build outputs and local configuration
+local.properties
+.cxx/
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+
+# Node.js and Web dependencies & build outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Database & Runtime logs
+*.log
+*.sqlite
+logs/
+
+# Optional Docker volumes / data
+pgdata_optional/
