@@ -1,4 +1,4 @@
-# Quick-Commerce Platform --- Antigravity Master Project Specification
+# Quick-Commerce Platform --- Master Project Specification
 
 > **Project type:** 8-credit B.Tech major project\
 > **Working name:** QuickKart (renameable)\
@@ -13,7 +13,7 @@
 
 ------------------------------------------------------------------------
 
-## 0. Instructions to Google Antigravity
+## 0. Project implementation instructions
 
 Treat this document as the **master product requirements document and
 implementation contract**.
@@ -1098,13 +1098,13 @@ clients.
 
 ------------------------------------------------------------------------
 
-# 9. Intelligent features / academic engineering contribution
+# 9. Algorithmic features / academic engineering contribution
 
 The project should include at least **two technically meaningful
 algorithms** beyond ordinary CRUD operations. Implement and evaluate
-them; do not merely display an "AI" label.
+them, and document their design, performance, and limitations.
 
-## 9.1 Intelligent store selection (required)
+## 9.1 Algorithmic store selection (required)
 
 Given customer coordinates and a cart: 1. Find stores whose service area
 contains the address and that are open. 2. Filter stores that have
@@ -1148,8 +1148,8 @@ Use historical/seeded order-line data to forecast product demand by
 store and time period.
 
 -   Start with a simple baseline (moving average or seasonal naive).
--   Compare with a model such as Random Forest / XGBoost / Prophet only
-    if the data supports it.
+-   If sufficient data is available, evaluate an additional
+    explainable forecasting method against the baseline.
 -   Report MAE and RMSE on a held-out time split.
 -   Do not claim accurate real-world forecasting from tiny synthetic
     data.
@@ -1550,11 +1550,11 @@ manually verified in the end-to-end flow.
 
 ------------------------------------------------------------------------
 
-# 18. Final instructions to Antigravity
+# 18. Final implementation instructions
 
 **Start by inspecting the repository, then create the implementation
-plan and architecture documents. Do not attempt to generate the entire
-platform in one unstructured pass.**
+plan and architecture documents. Implement the platform in structured,
+verifiable stages.**
 
 Work milestone by milestone. Prioritize a complete vertical slice across
 all four clients and the backend. Keep the code readable, typed,
