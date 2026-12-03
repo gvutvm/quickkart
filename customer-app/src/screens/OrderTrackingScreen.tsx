@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { getOrder } from '../api/customerApi';
+import { cancelOrder, getOrder } from '../api/customerApi';
 import type { OrderConfirmation } from '../types/customer';
 
 interface OrderTrackingScreenProps {
@@ -43,6 +43,18 @@ export function OrderTrackingScreen({
         {order.storeName} · Total ₹{(order.totalAmountPaise / 100).toFixed(0)} ({order.paymentStatus})
       </Text>
 
+      {order.deliveryOtp && order.status !== 'DELIVERED' && order.status !== 'CANCELLED' && (
+        <View style={[styles.card, { backgroundColor: '#ecfdf5', borderColor: '#6ee7b7', marginBottom: 16 }]}>
+          <Text style={[styles.section, { color: '#065f46', marginBottom: 4 }]}>Delivery OTP</Text>
+          <Text style={{ fontSize: 28, fontWeight: '800', color: '#047857', letterSpacing: 6 }}>
+            {order.deliveryOtp}
+          </Text>
+          <Text style={{ fontSize: 12, color: '#065f46', marginTop: 4 }}>
+            Share this 4-digit OTP with your delivery partner at doorstep.
+          </Text>
+        </View>
+      )}
+
       <View style={styles.card}>
         <Text style={styles.section}>Live Order Timeline</Text>
         {TIMELINE_STEPS.map((step, idx) => {
@@ -57,6 +69,15 @@ export function OrderTrackingScreen({
           );
         })}
       </View>
+
+      {order.status === 'PLACED' && (
+        <Pressable
+          style={[styles.btn, { backgroundColor: '#be123c', marginBottom: 10 }]}
+          onPress={() => cancelOrder(order.id, token).then(setOrder).catch(() => {})}
+        >
+          <Text style={styles.btnText}>Cancel Order</Text>
+        </Pressable>
+      )}
 
       <Pressable style={styles.btn} onPress={onContinueShopping}>
         <Text style={styles.btnText}>Continue Shopping</Text>

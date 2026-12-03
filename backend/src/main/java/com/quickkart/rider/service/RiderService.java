@@ -180,12 +180,19 @@ public class RiderService {
     }
 
     @Transactional
-    public RiderAssignmentDto markDelivered(Long assignmentId, Long riderId) {
+    public RiderAssignmentDto markDelivered(Long assignmentId, Long riderId, String otp) {
         DeliveryAssignment assignment = getOwnedAssignment(assignmentId, riderId);
         Order order = lockOrder(assignment.getOrderId());
         if (!"OUT_FOR_DELIVERY".equals(order.getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE_TRANSITION",
                 "Order must be OUT_FOR_DELIVERY before DELIVERED, was " + order.getStatus());
+        }
+        String expectedOtp = order.getDeliveryOtp();
+        if (expectedOtp != null && !expectedOtp.isBlank()) {
+            if (otp == null || !expectedOtp.equals(otp.trim())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DELIVERY_OTP",
+                    "Invalid delivery OTP. Please ask the customer for the 4-digit OTP.");
+            }
         }
         order.setStatus("DELIVERED");
         orderRepository.save(order);
@@ -199,6 +206,35 @@ public class RiderService {
 
         historyRepository.save(new OrderStatusHistory(
             order.getId(), "OUT_FOR_DELIVERY", "DELIVERED", riderId, "ROLE_DELIVERY_PARTNER", "Order delivered"));
+        return toAssignmentDto(assignment);
+    }
+
+    @Transactional
+    public RiderAssignmentDto rejectAssignment(Long assignmentId, Long riderId) {
+        DeliveryAssignment assignment = getOwnedAssignment(assignmentId, riderId);
+        if (!"OFFERED".equals(assignment.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "INVALID_ASSIGNMENT_STATE", "Only OFFERED assignments can be rejected");
+        }
+        assignment.setStatus("REJECTED");
+        return toAssignmentDto(assignmentRepository.save(assignment));
+    }
+
+    @Transactional
+    public RiderAssignmentDto markDeliveryFailed(Long assignmentId, Long riderId) {
+        DeliveryAssignment assignment = getOwnedAssignment(assignmentId, riderId);
+        Order order = lockOrder(assignment.getOrderId());
+        if (!"OUT_FOR_DELIVERY".equals(order.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "INVALID_STATE_TRANSITION", "Order must be OUT_FOR_DELIVERY");
+        }
+        order.setStatus("DELIVERY_FAILED");
+        orderRepository.save(order);
+        assignment.setStatus("CANCELLED");
+        assignmentRepository.save(assignment);
+        DeliveryPartnerProfile profile = getProfile(riderId);
+        profile.setIsBusy(false);
+        profileRepository.save(profile);
+        historyRepository.save(new OrderStatusHistory(
+            order.getId(), "OUT_FOR_DELIVERY", "DELIVERY_FAILED", riderId, "ROLE_DELIVERY_PARTNER", "Delivery failed"));
         return toAssignmentDto(assignment);
     }
 

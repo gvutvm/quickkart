@@ -45,6 +45,18 @@ public class AdminService {
         );
     }
 
+    @Transactional
+    public void cancelOrder(Long orderId) {
+        int updated = jdbcTemplate.update(
+            "UPDATE orders SET status = 'CANCELLED', cancelled_at = CURRENT_TIMESTAMP, cancellation_reason = 'Cancelled by Admin' WHERE id = ? AND status NOT IN ('DELIVERED', 'CANCELLED', 'REJECTED')",
+            orderId
+        );
+        if (updated == 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "CANNOT_CANCEL_ORDER", "Order cannot be cancelled");
+        }
+        jdbcTemplate.update("UPDATE payments SET status = 'REFUNDED' WHERE order_id = ? AND status = 'SUCCESS'", orderId);
+    }
+
     @Transactional(readOnly = true)
     public List<AdminOrderDto> listOrders(String status, Long storeId) {
         StringBuilder sql = new StringBuilder("SELECT id, order_number, store_id, customer_id, status, total_amount_paise, placed_at FROM orders WHERE 1=1");
@@ -88,6 +100,39 @@ public class AdminService {
             req.name(), req.code(), req.addressLine(), req.city(), req.pincode(),
             req.latitude(), req.longitude(), req.serviceRadiusMeters() != null ? req.serviceRadiusMeters() : 5000,
             req.status() != null ? req.status() : "ACTIVE"
+        );
+        // Seed initial inventory for the new store
+        jdbcTemplate.update(
+            """
+            INSERT INTO store_inventory (store_id, product_id, on_hand_quantity, reserved_quantity, reorder_threshold)
+            SELECT ?, id, 50, 0, 10 FROM products WHERE is_active = TRUE
+            ON CONFLICT (store_id, product_id) DO NOTHING
+            """,
+            id
+        );
+        // Auto-create a Store Manager login for this store using env var or a random generated password
+        String defaultMgrPassword = System.getenv("STORE_MANAGER_DEFAULT_PASSWORD");
+        if (defaultMgrPassword == null || defaultMgrPassword.isBlank()) {
+            defaultMgrPassword = java.util.UUID.randomUUID().toString();
+        }
+        String mgrEmail = "manager." + req.code().trim().toLowerCase().replaceAll("[^a-z0-9]", "") + "@quickkart.internal";
+        String mgrPhone = "+919000" + String.format("%06d", id % 1000000);
+        Long mgrId = jdbcTemplate.queryForObject(
+            """
+            INSERT INTO users (phone_number, email, password_hash, full_name, status)
+            VALUES (?, ?, crypt(?, gen_salt('bf', 10)), ?, 'ACTIVE')
+            RETURNING id
+            """,
+            Long.class,
+            mgrPhone, mgrEmail, defaultMgrPassword, req.name() + " Manager"
+        );
+        jdbcTemplate.update(
+            "INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE name = 'ROLE_STORE_MANAGER'",
+            mgrId
+        );
+        jdbcTemplate.update(
+            "INSERT INTO store_manager_assignments (user_id, store_id) VALUES (?, ?)",
+            mgrId, id
         );
         return new AdminStoreDto(id, req.name(), req.code(), req.addressLine(), req.city(), req.pincode(),
             req.latitude(), req.longitude(), req.serviceRadiusMeters() != null ? req.serviceRadiusMeters() : 5000,
@@ -140,9 +185,60 @@ public class AdminService {
             req.taxRatePercent() != null ? req.taxRatePercent() : BigDecimal.ZERO,
             req.isActive() != null ? req.isActive() : true
         );
+        jdbcTemplate.update(
+            """
+            INSERT INTO store_inventory (store_id, product_id, on_hand_quantity, reserved_quantity, reorder_threshold)
+            SELECT id, ?, 50, 0, 10 FROM stores WHERE status = 'ACTIVE'
+            ON CONFLICT (store_id, product_id) DO NOTHING
+            """,
+            id
+        );
         return new AdminProductDto(id, req.sku(), req.name(), req.categoryId(), req.unit(), req.mrpPaise(),
             req.sellingPricePaise(), req.taxRatePercent() != null ? req.taxRatePercent() : BigDecimal.ZERO,
             req.isActive() != null ? req.isActive() : true);
+    }
+
+    @Transactional
+    public void updateStoreStatus(Long storeId, String status) {
+        int updated = jdbcTemplate.update("UPDATE stores SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", status, storeId);
+        if (updated == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "STORE_NOT_FOUND", "Store not found: " + storeId);
+        }
+    }
+
+    @Transactional
+    public void deleteStore(Long storeId, boolean permanent) {
+        if (permanent) {
+            jdbcTemplate.update("DELETE FROM payments WHERE order_id IN (SELECT id FROM orders WHERE store_id = ?)", storeId);
+            jdbcTemplate.update("DELETE FROM delivery_assignments WHERE order_id IN (SELECT id FROM orders WHERE store_id = ?)", storeId);
+            jdbcTemplate.update("DELETE FROM orders WHERE store_id = ?", storeId);
+        } else {
+            Long refs = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM orders WHERE store_id = ?", Long.class, storeId);
+            if (refs != null && refs > 0) {
+                jdbcTemplate.update("UPDATE stores SET status = 'INACTIVE', updated_at = CURRENT_TIMESTAMP WHERE id = ?", storeId);
+                return;
+            }
+        }
+        jdbcTemplate.update("DELETE FROM store_inventory WHERE store_id = ?", storeId);
+        jdbcTemplate.update("DELETE FROM store_manager_assignments WHERE store_id = ?", storeId);
+        int deleted = jdbcTemplate.update("DELETE FROM stores WHERE id = ?", storeId);
+        if (deleted == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "STORE_NOT_FOUND", "Store not found: " + storeId);
+        }
+    }
+
+    @Transactional
+    public void deleteProduct(Long productId) {
+        Long refs = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM order_items WHERE product_id = ?", Long.class, productId);
+        if (refs != null && refs > 0) {
+            jdbcTemplate.update("UPDATE products SET is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = ?", productId);
+            return;
+        }
+        jdbcTemplate.update("DELETE FROM store_inventory WHERE product_id = ?", productId);
+        int deleted = jdbcTemplate.update("DELETE FROM products WHERE id = ?", productId);
+        if (deleted == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "PRODUCT_NOT_FOUND", "Product not found: " + productId);
+        }
     }
 
     @Transactional(readOnly = true)
@@ -222,5 +318,38 @@ public class AdminService {
         return new AdminCouponDto(id, req.code(), req.discountType(), req.discountValue(),
             req.minOrderValuePaise() != null ? req.minOrderValuePaise() : 0L,
             req.maxDiscountPaise(), req.isActive() != null ? req.isActive() : true);
+    }
+
+    @Transactional
+    public void toggleCoupon(Integer id, boolean isActive) {
+        int updated = jdbcTemplate.update("UPDATE coupons SET is_active = ? WHERE id = ?", isActive, id);
+        if (updated == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "COUPON_NOT_FOUND", "Coupon not found: " + id);
+        }
+    }
+
+    @Transactional
+    public void deleteCoupon(Integer id) {
+        int deleted = jdbcTemplate.update("DELETE FROM coupons WHERE id = ?", id);
+        if (deleted == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "COUPON_NOT_FOUND", "Coupon not found: " + id);
+        }
+    }
+
+    public record LowStockAlertDto(Long id, Long storeId, String message, OffsetDateTime createdAt) {}
+
+    @Transactional(readOnly = true)
+    public List<LowStockAlertDto> listLowStockAlerts() {
+        return jdbcTemplate.query(
+            "SELECT id, entity_id::bigint AS store_id, safe_metadata->>'message' AS msg, created_at FROM audit_logs WHERE action = 'LOW_STOCK_ALERT' ORDER BY created_at DESC LIMIT 20",
+            (rs, rowNum) -> new LowStockAlertDto(
+                rs.getLong("id"), rs.getLong("store_id"), rs.getString("msg"),
+                rs.getObject("created_at", OffsetDateTime.class)
+            ));
+    }
+
+    @Transactional
+    public void dismissLowStockAlert(Long id) {
+        jdbcTemplate.update("DELETE FROM audit_logs WHERE id = ? AND action = 'LOW_STOCK_ALERT'", id);
     }
 }

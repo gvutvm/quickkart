@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   acceptAssignment,
   markDelivered,
+  markDeliveryFailed,
   markOutForDelivery,
   pickupOrder,
+  rejectAssignment,
 } from '../api/riderApi';
 import type { RiderAssignment, RiderSession } from '../types/rider';
 
@@ -23,6 +25,7 @@ export function DeliveryDetailScreen({
 }: DeliveryDetailScreenProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deliveryOtp, setDeliveryOtp] = useState('');
 
   const runAction = async (fn: () => Promise<RiderAssignment>) => {
     setBusy(true);
@@ -69,12 +72,20 @@ export function DeliveryDetailScreen({
       ) : (
         <View style={styles.actions}>
           {assignment.assignmentStatus === 'OFFERED' && (
-            <Pressable
-              style={styles.button}
-              onPress={() => runAction(() => acceptAssignment(session.accessToken, assignment.assignmentId))}
-            >
-              <Text style={styles.buttonText}>Accept Assignment</Text>
-            </Pressable>
+            <>
+              <Pressable
+                style={styles.button}
+                onPress={() => runAction(() => acceptAssignment(session.accessToken, assignment.assignmentId))}
+              >
+                <Text style={styles.buttonText}>Accept Assignment</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.button, { backgroundColor: '#be123c' }]}
+                onPress={() => runAction(() => rejectAssignment(session.accessToken, assignment.assignmentId))}
+              >
+                <Text style={styles.buttonText}>Reject Assignment</Text>
+              </Pressable>
+            </>
           )}
 
           {assignment.assignmentStatus === 'ACCEPTED' && assignment.orderStatus === 'READY_FOR_PICKUP' && (
@@ -86,7 +97,7 @@ export function DeliveryDetailScreen({
             </Pressable>
           )}
 
-          {assignment.orderStatus === 'PICKED_UP' && (
+          {assignment.assignmentStatus === 'ACCEPTED' && assignment.orderStatus === 'PICKED_UP' && (
             <Pressable
               style={styles.button}
               onPress={() => runAction(() => markOutForDelivery(session.accessToken, assignment.assignmentId))}
@@ -95,13 +106,42 @@ export function DeliveryDetailScreen({
             </Pressable>
           )}
 
-          {assignment.orderStatus === 'OUT_FOR_DELIVERY' && (
-            <Pressable
-              style={styles.button}
-              onPress={() => runAction(() => markDelivered(session.accessToken, assignment.assignmentId))}
-            >
-              <Text style={styles.buttonText}>Mark Delivered</Text>
-            </Pressable>
+          {assignment.assignmentStatus === 'ACCEPTED' && assignment.orderStatus === 'OUT_FOR_DELIVERY' && (
+            <>
+              <TextInput
+                style={{
+                  borderWidth: 1,
+                  borderColor: '#cbd5e1',
+                  borderRadius: 10,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  fontSize: 16,
+                  fontWeight: '700',
+                  letterSpacing: 4,
+                  color: '#0f172a',
+                  backgroundColor: '#f8fafc',
+                  marginBottom: 10,
+                }}
+                placeholder="Enter 4-digit Customer OTP"
+                placeholderTextColor="#94a3b8"
+                keyboardType="number-pad"
+                maxLength={6}
+                value={deliveryOtp}
+                onChangeText={setDeliveryOtp}
+              />
+              <Pressable
+                style={styles.button}
+                onPress={() => runAction(() => markDelivered(session.accessToken, assignment.assignmentId, deliveryOtp.trim()))}
+              >
+                <Text style={styles.buttonText}>Verify OTP & Mark Delivered</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.button, { backgroundColor: '#be123c' }]}
+                onPress={() => runAction(() => markDeliveryFailed(session.accessToken, assignment.assignmentId))}
+              >
+                <Text style={styles.buttonText}>Mark Delivery Failed</Text>
+              </Pressable>
+            </>
           )}
         </View>
       )}

@@ -41,6 +41,27 @@ export async function loginCustomer(identifier: string, password: string): Promi
   return res.data;
 }
 
+export async function registerCustomer(
+  fullName: string,
+  phoneNumber: string,
+  email: string,
+  password: string
+): Promise<CustomerSession> {
+  const res = await requestJson<ApiResponse<CustomerSession>>('/auth/register', null, {
+    method: 'POST',
+    body: JSON.stringify({ fullName, phoneNumber, email, password }),
+  });
+  return res.data;
+}
+
+export async function googleSignIn(email: string, fullName: string): Promise<CustomerSession> {
+  const res = await requestJson<ApiResponse<CustomerSession>>('/auth/google', null, {
+    method: 'POST',
+    body: JSON.stringify({ email, fullName }),
+  });
+  return res.data;
+}
+
 export async function resolveNearestStore(latitude: number, longitude: number): Promise<Store> {
   const res = await requestJson<ApiResponse<Store>>(
     `/serviceability?latitude=${latitude}&longitude=${longitude}`
@@ -80,14 +101,52 @@ export async function getCustomerAddresses(token?: string | null): Promise<Custo
   return res.data;
 }
 
+export async function createCustomerAddress(
+  payload: {
+    label: string;
+    recipientName: string;
+    recipientPhone: string;
+    flatHouseNo: string;
+    buildingStreet: string;
+    pincode: string;
+  },
+  token?: string | null
+): Promise<CustomerAddress> {
+  const res = await requestJson<ApiResponse<CustomerAddress>>('/customer/addresses', token, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  return res.data;
+}
+
+export async function updateCustomerAddress(
+  addressId: number,
+  payload: {
+    label: string;
+    recipientName: string;
+    recipientPhone: string;
+    flatHouseNo: string;
+    buildingStreet: string;
+    pincode: string;
+  },
+  token?: string | null
+): Promise<CustomerAddress> {
+  const res = await requestJson<ApiResponse<CustomerAddress>>(`/customer/addresses/${addressId}`, token, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+  return res.data;
+}
+
 export async function calculateQuote(
   storeId: number,
   items: { productId: number; quantity: number }[],
-  token?: string | null
+  token?: string | null,
+  couponCode?: string | null
 ): Promise<CheckoutQuote> {
   const res = await requestJson<ApiResponse<CheckoutQuote>>('/checkout/quote', token, {
     method: 'POST',
-    body: JSON.stringify({ storeId, items }),
+    body: JSON.stringify({ storeId, couponCode: couponCode || undefined, items }),
   });
   return res.data;
 }
@@ -119,5 +178,12 @@ export async function placeOrder(
 
 export async function getOrder(orderId: number, token?: string | null): Promise<OrderConfirmation> {
   const res = await requestJson<ApiResponse<OrderConfirmation>>(`/orders/${orderId}`, token);
+  return res.data;
+}
+
+export async function cancelOrder(orderId: number, token?: string | null): Promise<OrderConfirmation> {
+  const res = await requestJson<ApiResponse<OrderConfirmation>>(`/orders/${orderId}/cancel`, token, {
+    method: 'POST',
+  });
   return res.data;
 }

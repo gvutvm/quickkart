@@ -92,3 +92,15 @@ export function handoverOrder(token: string, orderId: number, pickupToken: strin
     body: JSON.stringify({ pickupToken }),
   });
 }
+
+export function sendLowStockAlert(
+  token: string,
+  productId: number,
+  productName: string,
+  availableQuantity: number
+): Promise<void> {
+  return requestJson<void>(`${API_BASE}/store-manager/inventory/alert`, token, {
+    method: 'POST',
+    body: JSON.stringify({ productId, productName, availableQuantity }),
+  });
+}

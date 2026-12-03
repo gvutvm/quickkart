@@ -59,6 +59,7 @@ export interface CheckoutQuote {
   storeId: number;
   itemSubtotalPaise: number;
   itemDiscountPaise: number;
+  couponDiscountPaise?: number;
   deliveryFeePaise: number;
   platformFeePaise: number;
   taxPaise: number;
@@ -80,6 +81,7 @@ export interface OrderConfirmation {
   paymentStatus: string;
   placedAt: string;
   reservationExpiresAt: string;
+  deliveryOtp?: string | null;
   items: {
     productId: number;
     sku: string;

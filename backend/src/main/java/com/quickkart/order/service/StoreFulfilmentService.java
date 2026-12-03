@@ -144,6 +144,27 @@ public class StoreFulfilmentService {
     }
 
     @Transactional
+    public void sendLowStockAlert(Long storeId, Long actorId, Long productId, String productName, int availableQuantity) {
+        String details = String.format("Store #%d low stock alert: %s (Product #%d) has %d units left",
+            storeId, productName != null ? productName : "Product", productId, availableQuantity);
+        jdbcTemplate.update(
+            "INSERT INTO audit_logs (actor_id, action, entity_type, entity_id, safe_metadata) VALUES (?, 'LOW_STOCK_ALERT', 'STORE_INVENTORY', ?, ?::jsonb)",
+            actorId, String.valueOf(storeId), "{\"message\":\"" + details.replace("\"", "'") + "\"}"
+        );
+    }
+
+    @Transactional
+    public void adjustInventory(Long storeId, Long productId, int delta) {
+        int updated = jdbcTemplate.update(
+            "UPDATE store_inventory SET on_hand_quantity = GREATEST(reserved_quantity, on_hand_quantity + ?), updated_at = CURRENT_TIMESTAMP WHERE store_id = ? AND product_id = ?",
+            delta, storeId, productId
+        );
+        if (updated == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "INVENTORY_NOT_FOUND", "Inventory not found");
+        }
+    }
+
+    @Transactional
     public StoreOrderDto acceptOrder(Long orderId, StoreManagerPrincipal actor) {
         Order order = lockAndVerifyStoreOwnership(orderId, actor);
         requireStatus(order, "PLACED", "ACCEPTED");

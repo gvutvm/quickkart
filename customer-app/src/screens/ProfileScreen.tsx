@@ -6,9 +6,10 @@ import type { CustomerProfile } from '../types/customer';
 interface ProfileScreenProps {
   token: string | null;
   onBack: () => void;
+  onSelectOrder: (orderId: number) => void;
 }
 
-export function ProfileScreen({ token, onBack }: ProfileScreenProps) {
+export function ProfileScreen({ token, onBack, onSelectOrder }: ProfileScreenProps) {
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -44,17 +45,17 @@ export function ProfileScreen({ token, onBack }: ProfileScreenProps) {
             </View>
           </View>
 
-          <Text style={styles.section}>Spending History</Text>
+          <Text style={styles.section}>My Orders (Tap to Track & View OTP)</Text>
           {profile.orders.map((o) => (
-            <View key={o.id} style={styles.orderCard}>
+            <Pressable key={o.id} style={styles.orderCard} onPress={() => onSelectOrder(o.id)}>
               <View style={styles.row}>
                 <Text style={styles.orderNum}>{o.orderNumber}</Text>
                 <Text style={styles.amount}>₹{(o.totalAmountPaise / 100).toFixed(0)}</Text>
               </View>
               <Text style={styles.meta}>
-                {o.status} · {new Date(o.placedAt).toLocaleDateString()}
+                {o.status} · {new Date(o.placedAt).toLocaleDateString()} · Tap to view
               </Text>
-            </View>
+            </Pressable>
           ))}
         </>
       ) : null}

@@ -77,9 +77,29 @@ public class RiderController {
         return ApiResponse.ok(riderService.markOutForDelivery(id, principal.userId()), "Order out for delivery");
     }
 
+    public record DeliverOrderRequest(String otp) {}
+
     @PostMapping("/assignments/{id}/deliver")
-    public ApiResponse<RiderService.RiderAssignmentDto> markDelivered(Authentication auth, @PathVariable Long id) {
+    public ApiResponse<RiderService.RiderAssignmentDto> markDelivered(
+            Authentication auth,
+            @PathVariable Long id,
+            @RequestBody(required = false) DeliverOrderRequest body) {
         StoreManagerPrincipal principal = (StoreManagerPrincipal) auth.getPrincipal();
-        return ApiResponse.ok(riderService.markDelivered(id, principal.userId()), "Order delivered");
+        return ApiResponse.ok(
+            riderService.markDelivered(id, principal.userId(), body != null ? body.otp() : null),
+            "Order delivered"
+        );
+    }
+
+    @PostMapping("/assignments/{id}/reject")
+    public ApiResponse<RiderService.RiderAssignmentDto> rejectAssignment(Authentication auth, @PathVariable Long id) {
+        StoreManagerPrincipal principal = (StoreManagerPrincipal) auth.getPrincipal();
+        return ApiResponse.ok(riderService.rejectAssignment(id, principal.userId()), "Assignment rejected");
+    }
+
+    @PostMapping("/assignments/{id}/fail")
+    public ApiResponse<RiderService.RiderAssignmentDto> markDeliveryFailed(Authentication auth, @PathVariable Long id) {
+        StoreManagerPrincipal principal = (StoreManagerPrincipal) auth.getPrincipal();
+        return ApiResponse.ok(riderService.markDeliveryFailed(id, principal.userId()), "Delivery marked failed");
     }
 }

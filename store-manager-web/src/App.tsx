@@ -101,8 +101,12 @@ const toInventory = (i: StoreInventoryItem): Inventory => ({
   lowStock: i.lowStock,
 });
 
-const storeName = (storeId: number | null) =>
-  storeId === 2 ? 'Indiranagar Dark Store' : 'Koramangala Dark Store';
+const storeName = (storeId: number | null, fallbackName?: string) =>
+  storeId === 1
+    ? 'Koramangala Dark Store'
+    : storeId === 2
+      ? 'Indiranagar Dark Store'
+      : fallbackName?.replace(/ Manager$/, '') || `Store #${storeId ?? '-'}`;
 
 export default function App() {
   const [session, setSession] = useState<LoginResponse | null>(null);
@@ -568,7 +572,31 @@ export default function App() {
                         <td className="px-4 py-4 text-slate-500">{item.reserved}</td>
                         <td className="px-4 py-4 font-extrabold">{item.available}</td>
                         <td className="px-4 py-4 text-slate-500">{item.threshold}</td>
-                        <td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.lowStock ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{item.lowStock ? 'LOW STOCK' : 'HEALTHY'}</span></td>
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-2">
+                            <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.lowStock ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{item.lowStock ? 'LOW STOCK' : 'HEALTHY'}</span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await fetch('/api/v1/store-manager/inventory/alert', {
+                                  method: 'POST',
+                                  headers: {
+                                    'Content-Type': 'application/json',
+                                    Authorization: `Bearer ${token!}`,
+                                  },
+                                  body: JSON.stringify({
+                                    productId: item.id,
+                                    productName: item.name,
+                                    availableQuantity: item.available,
+                                  }),
+                                });
+                              }}
+                              className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-700"
+                            >
+                              Alert Admin
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

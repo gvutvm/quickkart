@@ -74,6 +74,9 @@ public class Order {
     @Column(name = "pickup_token", length = 20)
     private String pickupToken;
 
+    @Column(name = "delivery_otp", length = 6)
+    private String deliveryOtp;
+
     @Column(name = "placed_at", nullable = false)
     private OffsetDateTime placedAt;
 
@@ -136,6 +139,8 @@ public class Order {
     public void setTotalAmountPaise(Long totalAmountPaise) { this.totalAmountPaise = totalAmountPaise; }
     public String getPickupToken() { return pickupToken; }
     public void setPickupToken(String pickupToken) { this.pickupToken = pickupToken; }
+    public String getDeliveryOtp() { return deliveryOtp; }
+    public void setDeliveryOtp(String deliveryOtp) { this.deliveryOtp = deliveryOtp; }
     public OffsetDateTime getPlacedAt() { return placedAt; }
     public void setPlacedAt(OffsetDateTime placedAt) { this.placedAt = placedAt; }
     public OffsetDateTime getAcceptedAt() { return acceptedAt; }

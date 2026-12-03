@@ -116,6 +116,8 @@ export function HomeScreen({ session, onSelectAssignment, onOpenProfile, onLogou
 
       {loading ? (
         <ActivityIndicator style={{ marginTop: 32 }} />
+      ) : !isOnline ? (
+        <Text style={styles.empty}>You are offline. Toggle duty ON to view and accept deliveries.</Text>
       ) : (
         <FlatList
           data={assignments}

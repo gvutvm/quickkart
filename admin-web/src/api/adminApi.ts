@@ -57,6 +57,12 @@ export function listOrders(token: string, status?: string, storeId?: string): Pr
   return requestJson<AdminOrder[]>(`${API_BASE}/admin/orders${qs ? `?${qs}` : ''}`, token);
 }
 
+export function cancelOrder(token: string, orderId: number): Promise<void> {
+  return requestJson<void>(`${API_BASE}/admin/orders/${orderId}/cancel`, token, {
+    method: 'POST',
+  });
+}
+
 export function listStores(token: string): Promise<AdminStore[]> {
   return requestJson<AdminStore[]>(`${API_BASE}/admin/stores`, token);
 }
@@ -65,6 +71,19 @@ export function createStore(token: string, store: AdminStore): Promise<AdminStor
   return requestJson<AdminStore>(`${API_BASE}/admin/stores`, token, {
     method: 'POST',
     body: JSON.stringify(store),
+  });
+}
+
+export function updateStoreStatus(token: string, storeId: number, status: string): Promise<void> {
+  return requestJson<void>(`${API_BASE}/admin/stores/${storeId}/status`, token, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function deleteStore(token: string, storeId: number, permanent = false): Promise<void> {
+  return requestJson<void>(`${API_BASE}/admin/stores/${storeId}?permanent=${permanent}`, token, {
+    method: 'DELETE',
   });
 }
 
@@ -87,6 +106,12 @@ export function createProduct(token: string, product: AdminProduct): Promise<Adm
   return requestJson<AdminProduct>(`${API_BASE}/admin/products`, token, {
     method: 'POST',
     body: JSON.stringify(product),
+  });
+}
+
+export function deleteProduct(token: string, productId: number): Promise<void> {
+  return requestJson<void>(`${API_BASE}/admin/products/${productId}`, token, {
+    method: 'DELETE',
   });
 }
 
@@ -127,5 +152,35 @@ export function createCoupon(token: string, coupon: AdminCoupon): Promise<AdminC
   return requestJson<AdminCoupon>(`${API_BASE}/admin/coupons`, token, {
     method: 'POST',
     body: JSON.stringify(coupon),
+  });
+}
+
+export function toggleCoupon(token: string, couponId: number, isActive: boolean): Promise<void> {
+  return requestJson<void>(`${API_BASE}/admin/coupons/${couponId}`, token, {
+    method: 'PATCH',
+    body: JSON.stringify({ isActive }),
+  });
+}
+
+export function deleteCoupon(token: string, couponId: number): Promise<void> {
+  return requestJson<void>(`${API_BASE}/admin/coupons/${couponId}`, token, {
+    method: 'DELETE',
+  });
+}
+
+export interface LowStockAlert {
+  id: number;
+  storeId: number;
+  message: string;
+  createdAt: string;
+}
+
+export function listLowStockAlerts(token: string): Promise<LowStockAlert[]> {
+  return requestJson<LowStockAlert[]>(`${API_BASE}/admin/low-stock-alerts`, token);
+}
+
+export function dismissLowStockAlert(token: string, id: number): Promise<void> {
+  return requestJson<void>(`${API_BASE}/admin/low-stock-alerts/${id}`, token, {
+    method: 'DELETE',
   });
 }

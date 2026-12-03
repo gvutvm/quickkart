@@ -21,6 +21,13 @@ public class AuthController {
         @NotBlank(message = "password is required") String password
     ) {}
 
+    public record RegisterRequest(
+        @NotBlank(message = "fullName is required") String fullName,
+        @NotBlank(message = "phoneNumber is required") String phoneNumber,
+        String email,
+        @NotBlank(message = "password is required") String password
+    ) {}
+
     public record LoginResponse(
         Long userId,
         String fullName,
@@ -100,6 +107,72 @@ public class AuthController {
         return ApiResponse.ok(
             new LoginResponse(user.getId(), user.getFullName(), user.getPhoneNumber(), user.getEmail(), storeId, roles, token),
             "Login successful"
+        );
+    }
+
+    @PostMapping("/register")
+    public ApiResponse<LoginResponse> register(@Valid @RequestBody RegisterRequest request) {
+        String phone = request.phoneNumber().trim();
+        String email = request.email() != null && !request.email().isBlank() ? request.email().trim() : null;
+        Integer existing = jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM users WHERE phone_number = ? OR (? IS NOT NULL AND LOWER(email) = LOWER(?))",
+            Integer.class, phone, email, email
+        );
+        if (existing != null && existing > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "USER_ALREADY_EXISTS", "Phone or email already registered");
+        }
+        String hash = passwordEncoder.encode(request.password());
+        Long userId = jdbcTemplate.queryForObject(
+            "INSERT INTO users (phone_number, email, password_hash, full_name, status) VALUES (?, ?, ?, ?, 'ACTIVE') RETURNING id",
+            Long.class, phone, email, hash, request.fullName().trim()
+        );
+        jdbcTemplate.update(
+            "INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE name = 'ROLE_CUSTOMER'",
+            userId
+        );
+        List<String> roles = List.of("ROLE_CUSTOMER");
+        String token = jwtService.generateToken(userId, phone, request.fullName().trim(), null, roles);
+        return ApiResponse.ok(
+            new LoginResponse(userId, request.fullName().trim(), phone, email, null, roles, token),
+            "Registration successful"
+        );
+    }
+
+    public record GoogleLoginRequest(
+        @NotBlank(message = "email is required") String email,
+        String fullName
+    ) {}
+
+    @PostMapping("/google")
+    public ApiResponse<LoginResponse> googleLogin(@Valid @RequestBody GoogleLoginRequest request) {
+        String email = request.email().trim().toLowerCase();
+        String name = request.fullName() != null && !request.fullName().isBlank()
+            ? request.fullName().trim() : email.split("@")[0];
+        var existing = jdbcTemplate.queryForList(
+            "SELECT id, phone_number, full_name FROM users WHERE LOWER(email) = ?", email);
+        Long userId;
+        String phone;
+        if (existing.isEmpty()) {
+            phone = "+91" + String.format("%010d", Math.abs(email.hashCode()) % 10000000000L);
+            String hash = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
+            userId = jdbcTemplate.queryForObject(
+                "INSERT INTO users (phone_number, email, password_hash, full_name, status) VALUES (?, ?, ?, ?, 'ACTIVE') RETURNING id",
+                Long.class, phone, email, hash, name
+            );
+            jdbcTemplate.update(
+                "INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE name = 'ROLE_CUSTOMER'",
+                userId
+            );
+        } else {
+            userId = ((Number) existing.get(0).get("id")).longValue();
+            phone = (String) existing.get(0).get("phone_number");
+            name = (String) existing.get(0).get("full_name");
+        }
+        List<String> roles = List.of("ROLE_CUSTOMER");
+        String token = jwtService.generateToken(userId, phone, name, null, roles);
+        return ApiResponse.ok(
+            new LoginResponse(userId, name, phone, email, null, roles, token),
+            "Google sign-in successful"
         );
     }
 }

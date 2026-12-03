@@ -12,5 +12,6 @@ public record PlaceOrderRequest(
     Long addressId,
     @Valid DeliveryAddressInput deliveryAddress,
     @NotBlank(message = "paymentMethod is required") String paymentMethod,
+    String couponCode,
     @NotEmpty(message = "items must not be empty") @Valid List<CartItemInput> items
 ) {}

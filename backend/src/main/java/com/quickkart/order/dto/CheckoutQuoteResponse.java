@@ -7,6 +7,7 @@ public record CheckoutQuoteResponse(
     List<QuoteItemDto> items,
     Long itemSubtotalPaise,
     Long itemDiscountPaise,
+    Long couponDiscountPaise,
     Long deliveryFeePaise,
     Long platformFeePaise,
     Long taxPaise,

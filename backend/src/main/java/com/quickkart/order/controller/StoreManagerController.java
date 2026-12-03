@@ -14,6 +14,8 @@ public class StoreManagerController {
 
     public record RejectOrderRequest(String reason) {}
     public record HandoverOrderRequest(String pickupToken) {}
+    public record InventoryAdjustRequest(Long productId, int delta) {}
+    public record LowStockAlertRequest(Long productId, String productName, int availableQuantity) {}
 
     private final StoreFulfilmentService fulfilmentService;
 
@@ -40,6 +42,20 @@ public class StoreManagerController {
     public ApiResponse<List<StoreFulfilmentService.StoreInventoryItemDto>> listInventory(Authentication auth) {
         StoreManagerPrincipal principal = (StoreManagerPrincipal) auth.getPrincipal();
         return ApiResponse.ok(fulfilmentService.listInventory(principal.storeId()), "Store inventory fetched");
+    }
+
+    @PostMapping("/inventory/adjustments")
+    public ApiResponse<Void> adjustInventory(Authentication auth, @RequestBody InventoryAdjustRequest body) {
+        StoreManagerPrincipal principal = (StoreManagerPrincipal) auth.getPrincipal();
+        fulfilmentService.adjustInventory(principal.storeId(), body.productId(), body.delta());
+        return ApiResponse.ok(null, "Inventory adjusted");
+    }
+
+    @PostMapping("/inventory/alert")
+    public ApiResponse<Void> sendLowStockAlert(Authentication auth, @RequestBody LowStockAlertRequest body) {
+        StoreManagerPrincipal principal = (StoreManagerPrincipal) auth.getPrincipal();
+        fulfilmentService.sendLowStockAlert(principal.storeId(), principal.userId(), body.productId(), body.productName(), body.availableQuantity());
+        return ApiResponse.ok(null, "Low stock alert sent to Admin");
     }
 
     @PostMapping("/orders/{id}/accept")

@@ -74,8 +74,21 @@ export function markOutForDelivery(token: string, assignmentId: number): Promise
   });
 }
 
-export function markDelivered(token: string, assignmentId: number): Promise<RiderAssignment> {
+export function markDelivered(token: string, assignmentId: number, otp?: string): Promise<RiderAssignment> {
   return requestJson<RiderAssignment>(`/rider/assignments/${assignmentId}/deliver`, token, {
+    method: 'POST',
+    body: JSON.stringify({ otp: otp ?? null }),
+  });
+}
+
+export function rejectAssignment(token: string, assignmentId: number): Promise<RiderAssignment> {
+  return requestJson<RiderAssignment>(`/rider/assignments/${assignmentId}/reject`, token, {
+    method: 'POST',
+  });
+}
+
+export function markDeliveryFailed(token: string, assignmentId: number): Promise<RiderAssignment> {
+  return requestJson<RiderAssignment>(`/rider/assignments/${assignmentId}/fail`, token, {
     method: 'POST',
   });
 }

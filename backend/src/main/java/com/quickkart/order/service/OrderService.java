@@ -35,6 +35,7 @@ public class OrderService {
     private final AddressRepository addressRepository;
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
     public OrderService(
         StoreRepository storeRepository,
@@ -42,7 +43,8 @@ public class OrderService {
         UserRepository userRepository,
         AddressRepository addressRepository,
         OrderRepository orderRepository,
-        PaymentRepository paymentRepository
+        PaymentRepository paymentRepository,
+        org.springframework.jdbc.core.JdbcTemplate jdbcTemplate
     ) {
         this.storeRepository = storeRepository;
         this.storeInventoryRepository = storeInventoryRepository;
@@ -50,11 +52,17 @@ public class OrderService {
         this.addressRepository = addressRepository;
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional(readOnly = true)
     public List<AddressDto> listCustomerAddresses() {
-        User customer = resolveCustomer(null);
+        return listCustomerAddresses(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AddressDto> listCustomerAddresses(Long customerId) {
+        User customer = resolveCustomer(customerId);
         return addressRepository.findByCustomerIdOrderByIsDefaultDescIdAsc(customer.getId())
             .stream()
             .map(a -> new AddressDto(
@@ -63,6 +71,113 @@ public class OrderService {
                 a.getCity(), a.getState(), a.getPincode(), Boolean.TRUE.equals(a.getIsDefault())
             ))
             .toList();
+    }
+
+    @Transactional
+    public AddressDto createCustomerAddress(
+        Long customerId,
+        com.quickkart.order.controller.AddressController.CreateAddressRequest req
+    ) {
+        User customer = resolveCustomer(customerId);
+        Address addr = new Address();
+        try {
+            var setField = (java.util.function.BiConsumer<String, Object>) (name, val) -> {
+                try {
+                    var f = Address.class.getDeclaredField(name);
+                    f.setAccessible(true);
+                    f.set(addr, val);
+                } catch (Exception e) { throw new IllegalStateException(e); }
+            };
+            setField.accept("customerId", customer.getId());
+            setField.accept("label", req.label() != null && !req.label().isBlank() ? req.label() : "Home");
+            setField.accept("recipientName", req.recipientName());
+            setField.accept("recipientPhone", req.recipientPhone());
+            setField.accept("flatHouseNo", req.flatHouseNo());
+            setField.accept("buildingStreet", req.buildingStreet());
+            setField.accept("landmark", req.landmark());
+            setField.accept("city", req.city() != null ? req.city() : "Bengaluru");
+            setField.accept("state", req.state() != null ? req.state() : "Karnataka");
+            setField.accept("pincode", req.pincode());
+            setField.accept("latitude", new BigDecimal("12.9345000"));
+            setField.accept("longitude", new BigDecimal("77.6265000"));
+            setField.accept("isDefault", false);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        Address saved = addressRepository.save(addr);
+        return new AddressDto(saved.getId(), saved.getLabel(), saved.getRecipientName(), saved.getRecipientPhone(),
+            saved.getFlatHouseNo(), saved.getBuildingStreet(), saved.getLandmark(),
+            saved.getCity(), saved.getState(), saved.getPincode(), Boolean.TRUE.equals(saved.getIsDefault()));
+    }
+
+    @Transactional
+    public AddressDto updateCustomerAddress(
+        Long customerId,
+        Long addressId,
+        com.quickkart.order.controller.AddressController.CreateAddressRequest req
+    ) {
+        User customer = resolveCustomer(customerId);
+        Address addr = addressRepository.findByIdAndCustomerId(addressId, customer.getId())
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ADDRESS_NOT_FOUND", "Address not found"));
+        try {
+            var setField = (java.util.function.BiConsumer<String, Object>) (name, val) -> {
+                try {
+                    var f = Address.class.getDeclaredField(name);
+                    f.setAccessible(true);
+                    f.set(addr, val);
+                } catch (Exception e) { throw new IllegalStateException(e); }
+            };
+            setField.accept("recipientName", req.recipientName());
+            setField.accept("recipientPhone", req.recipientPhone());
+            setField.accept("flatHouseNo", req.flatHouseNo());
+            setField.accept("buildingStreet", req.buildingStreet());
+            setField.accept("pincode", req.pincode());
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        Address saved = addressRepository.save(addr);
+        return new AddressDto(saved.getId(), saved.getLabel(), saved.getRecipientName(), saved.getRecipientPhone(),
+            saved.getFlatHouseNo(), saved.getBuildingStreet(), saved.getLandmark(),
+            saved.getCity(), saved.getState(), saved.getPincode(), Boolean.TRUE.equals(saved.getIsDefault()));
+    }
+
+    @Transactional
+    public void deleteCustomerAddress(Long customerId, Long addressId) {
+        User customer = resolveCustomer(customerId);
+        Address addr = addressRepository.findByIdAndCustomerId(addressId, customer.getId())
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ADDRESS_NOT_FOUND", "Address not found"));
+        addressRepository.delete(addr);
+    }
+
+    @Transactional
+    public OrderResponse cancelCustomerOrder(Long orderId) {
+        Order order = orderRepository.findForUpdateById(orderId)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order not found: " + orderId));
+        if (!"PLACED".equals(order.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "CANNOT_CANCEL",
+                "Only PLACED orders can be cancelled by customer (current: " + order.getStatus() + ")");
+        }
+        order.setStatus("CANCELLED");
+        order.setCancelledAt(OffsetDateTime.now());
+        order.setCancellationReason("Cancelled by customer");
+        List<Long> productIds = order.getItems().stream().map(OrderItem::getProductId).distinct().sorted().toList();
+        if (!productIds.isEmpty()) {
+            List<StoreInventory> invs = storeInventoryRepository
+                .findAllForUpdateByStoreAndProductIdsOrderByProductIdAsc(order.getStoreId(), productIds);
+            Map<Long, StoreInventory> byProd = new HashMap<>();
+            for (StoreInventory si : invs) byProd.put(si.getProduct().getId(), si);
+            for (OrderItem item : order.getItems()) {
+                StoreInventory si = byProd.get(item.getProductId());
+                if (si != null) {
+                    si.reserve(-Math.min(si.getReservedQuantity(), item.getQuantity()));
+                }
+            }
+        }
+        paymentRepository.findByOrderId(order.getId()).ifPresent(p -> {
+            p.setStatus("SUCCESS".equals(p.getStatus()) ? "REFUNDED" : "FAILED");
+            paymentRepository.save(p);
+        });
+        return toOrderResponse(orderRepository.save(order));
     }
 
     @Transactional(readOnly = true)
@@ -100,11 +215,12 @@ public class OrderService {
         }
 
         long deliveryFee = itemSubtotal >= FREE_DELIVERY_THRESHOLD_PAISE ? 0L : DELIVERY_FEE_PAISE;
-        long total = itemSubtotal + deliveryFee + PLATFORM_FEE_PAISE;
+        long couponDiscount = computeCouponDiscount(request.couponCode(), itemSubtotal);
+        long total = Math.max(0L, itemSubtotal - couponDiscount + deliveryFee + PLATFORM_FEE_PAISE);
 
         return new CheckoutQuoteResponse(
             request.storeId(), quoteItems, itemSubtotal, itemDiscount,
-            deliveryFee, PLATFORM_FEE_PAISE, totalTax, total
+            couponDiscount, deliveryFee, PLATFORM_FEE_PAISE, totalTax, total
         );
     }
 
@@ -141,6 +257,7 @@ public class OrderService {
 
         Order order = new Order();
         order.setOrderNumber("QK-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase());
+        order.setDeliveryOtp(String.format("%04d", java.util.concurrent.ThreadLocalRandom.current().nextInt(1000, 10000)));
         order.setIdempotencyKey(idempotencyKey != null && !idempotencyKey.isBlank() ? idempotencyKey.trim() : null);
         order.setCustomerId(customer.getId());
         order.setStoreId(store.getId());
@@ -187,11 +304,12 @@ public class OrderService {
         }
 
         long deliveryFee = itemSubtotal >= FREE_DELIVERY_THRESHOLD_PAISE ? 0L : DELIVERY_FEE_PAISE;
-        long total = itemSubtotal + deliveryFee + PLATFORM_FEE_PAISE;
+        long couponDiscount = computeCouponDiscount(request.couponCode(), itemSubtotal);
+        long total = Math.max(0L, itemSubtotal - couponDiscount + deliveryFee + PLATFORM_FEE_PAISE);
 
         order.setItemSubtotalPaise(itemSubtotal);
         order.setItemDiscountPaise(itemDiscount);
-        order.setCouponDiscountPaise(0L);
+        order.setCouponDiscountPaise(couponDiscount);
         order.setDeliveryFeePaise(deliveryFee);
         order.setPlatformFeePaise(PLATFORM_FEE_PAISE);
         order.setTaxPaise(totalTax);
@@ -294,6 +412,34 @@ public class OrderService {
         return map;
     }
 
+    private long computeCouponDiscount(String couponCode, long itemSubtotal) {
+        if (couponCode == null || couponCode.isBlank()) return 0L;
+        var rows = jdbcTemplate.queryForList(
+            """
+            SELECT discount_type, discount_value, min_order_value_paise, max_discount_paise
+            FROM coupons
+            WHERE UPPER(code) = UPPER(?) AND is_active = TRUE
+              AND valid_from <= CURRENT_TIMESTAMP AND valid_until >= CURRENT_TIMESTAMP
+            """,
+            couponCode.trim()
+        );
+        if (rows.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_COUPON", "Invalid or expired coupon: " + couponCode);
+        }
+        var c = rows.get(0);
+        long minOrder = ((Number) c.get("min_order_value_paise")).longValue();
+        if (itemSubtotal < minOrder) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "COUPON_MIN_ORDER",
+                "Minimum order value for coupon is ₹" + (minOrder / 100));
+        }
+        String type = (String) c.get("discount_type");
+        long value = ((Number) c.get("discount_value")).longValue();
+        Long maxDisc = c.get("max_discount_paise") != null ? ((Number) c.get("max_discount_paise")).longValue() : null;
+        long discount = "PERCENTAGE".equals(type) ? (itemSubtotal * value) / 100L : value;
+        if (maxDisc != null) discount = Math.min(discount, maxDisc);
+        return Math.min(discount, itemSubtotal);
+    }
+
     private long computeUnitTaxPaise(Product p) {
         if (p.getTaxRatePercent() == null || p.getTaxRatePercent().compareTo(BigDecimal.ZERO) <= 0) {
             return 0L;
@@ -339,6 +485,7 @@ public class OrderService {
             payment != null ? payment.getStatus() : "PENDING",
             order.getPlacedAt(),
             order.getPlacedAt().plusMinutes(15),
+            order.getDeliveryOtp(),
             itemDtos
         );
     }

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CartCheckoutScreen } from './src/screens/CartCheckoutScreen';
+import { getOrder } from './src/api/customerApi';
 import { CatalogueScreen } from './src/screens/CatalogueScreen';
 import { LoginStoreScreen } from './src/screens/LoginStoreScreen';
 import { OrderTrackingScreen } from './src/screens/OrderTrackingScreen';
@@ -73,13 +74,22 @@ export default function App() {
           await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(nextSession)).catch(() => {});
           setScreen('CATALOGUE');
         }}
-        onContinueAsGuest={() => setScreen('CATALOGUE')}
       />
     );
   }
 
   if (screen === 'PROFILE') {
-    return <ProfileScreen token={session?.accessToken ?? null} onBack={() => setScreen('CATALOGUE')} />;
+    return (
+      <ProfileScreen
+        token={session?.accessToken ?? null}
+        onBack={() => setScreen('CATALOGUE')}
+        onSelectOrder={async (orderId) => {
+          const order = await getOrder(orderId, session?.accessToken ?? null);
+          setActiveOrder(order);
+          setScreen('ORDER_TRACKING');
+        }}
+      />
+    );
   }
 
   if (screen === 'CART_CHECKOUT') {
@@ -104,7 +114,6 @@ export default function App() {
         initialOrder={activeOrder}
         token={session?.accessToken ?? null}
         onContinueShopping={() => {
-          setActiveOrder(null);
           setScreen('CATALOGUE');
         }}
       />

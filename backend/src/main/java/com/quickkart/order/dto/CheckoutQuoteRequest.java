@@ -7,5 +7,6 @@ import java.util.List;
 
 public record CheckoutQuoteRequest(
     @NotNull(message = "storeId is required") Long storeId,
+    String couponCode,
     @NotEmpty(message = "items must not be empty") @Valid List<CartItemInput> items
 ) {}

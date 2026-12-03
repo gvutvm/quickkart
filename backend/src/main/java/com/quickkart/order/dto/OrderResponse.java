@@ -23,6 +23,7 @@ public record OrderResponse(
     String paymentStatus,
     OffsetDateTime placedAt,
     OffsetDateTime reservationExpiresAt,
+    String deliveryOtp,
     List<OrderItemDto> items
 ) {
     public record OrderItemDto(
